@@ -25,7 +25,6 @@ const PROBLEM = {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const ready = useWardrobe((s) => s.ready);
   const problem = useWardrobe((s) => s.problem);
   const connect = useWardrobe((s) => s.connect);
   useEffect(() => connect(), [connect]);
@@ -64,7 +63,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {PROBLEM[problem]}
           </p>
         )}
-        {ready ? children : <p className="py-20 text-center text-sm text-muted-foreground">옷장을 여는 중이에요.</p>}
+        {children}
       </main>
       <Toaster
         position="bottom-center"

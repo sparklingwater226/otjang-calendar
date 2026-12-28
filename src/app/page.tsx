@@ -1,5 +1,10 @@
 import { CalendarScreen } from "@/components/calendar/calendar-screen";
+import { WardrobeReady } from "@/components/wardrobe/wardrobe-ready";
 
 export default function Page() {
-  return <CalendarScreen />;
+  return (
+    <WardrobeReady>
+      <CalendarScreen />
+    </WardrobeReady>
+  );
 }

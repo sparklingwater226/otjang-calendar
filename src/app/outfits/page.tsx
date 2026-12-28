@@ -1,5 +1,10 @@
 import { OutfitsScreen } from "@/components/outfits/outfits-screen";
+import { WardrobeReady } from "@/components/wardrobe/wardrobe-ready";
 
 export default function Page() {
-  return <OutfitsScreen />;
+  return (
+    <WardrobeReady>
+      <OutfitsScreen />
+    </WardrobeReady>
+  );
 }
