@@ -9,6 +9,7 @@
 - 이 앱에는 Zustand가 Jotai보다 조금 더 맞다. 서로 의존하는 계산이 많아지면 다시 검토한다.
 - `useSyncExternalStore`의 세 인자는 "언제 확인할지, 무엇을 읽을지, 서버와 첫 화면에서는 무엇을 쓸지"를 정한다.
 - `getSnapshot`은 바뀐 게 없으면 같은 참조를 돌려줘야 한다. primitive면 저절로 지켜진다.
+- Next.js 16.2부터 `localhost`가 아닌 주소로 개발 서버를 열려면 `allowedDevOrigins`가 필요하다.
 
 ## 구조와 설계
 
@@ -125,3 +126,26 @@ Zustand의 selector도 같은 규칙을 따른다. 가공한 값이 필요하면
 | 1000 → 900px | `true` → `true` | 없음 |
 | 800 → 700px | `true` → `false` | 발생 |
 | 700 → 600px | `false` → `false` | 없음 |
+
+## Next.js `allowedDevOrigins`
+
+**질문: 따로 설정해 본 적이 없는데, 최신 버전에 새로 생긴 practice일까?**
+
+옵션 자체는 15.2 버전대에 생겼다. 최근에 바뀐 것은 **설정하지 않았을 때의 기본 동작**이다.
+
+| 버전 | 설정하지 않으면 |
+|---|---|
+| 16.1까지 | 경고만 하고 허용한다. |
+| 16.2부터 | 차단한다(403). |
+
+다른 웹사이트가 내 개발 서버의 내부 파일이나 엔드포인트에 접근하지 못하게 하는 보안 조치다.
+
+**언제 필요할까?** `localhost`로만 개발하면 필요 없다. 폰에서 `192.168.x.x` 주소로 열거나 터널을 쓸 때만 필요하다. 차단되면 페이지는 열려도 JavaScript를 받지 못해 버튼이 눌리지 않을 수 있다. 개발 서버에만 적용되고 배포된 앱에는 영향이 없다.
+
+이 프로젝트는 같은 와이파이의 폰에서 확인할 수 있도록 `next.config.ts`에 다음과 같이 설정했다. `*`는 주소의 한 칸을 대신한다.
+
+```ts
+allowedDevOrigins: ["192.168.*.*"],
+```
+
+참고: [Next.js `allowedDevOrigins`](https://nextjs.org/docs/app/api-reference/config/next-config-js/allowedDevOrigins), [버전별 변화를 정리한 보안 블로그](https://www.guardlayer.io/blog/nextjs-alloweddevorigins). 기본 동작이 바뀐 버전은 npm에 배포된 16.1.7과 16.2.0의 코드를 비교해 확인했다.
