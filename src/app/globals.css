@@ -26,6 +26,11 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-season-spring: var(--season-spring);
+  --color-season-summer: var(--season-summer);
+  --color-season-autumn: var(--season-autumn);
+  --color-season-winter: var(--season-winter);
+  --color-warning: var(--warning);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -54,6 +59,11 @@
   --border: oklch(0.9 0.008 250);
   --input: oklch(0.86 0.012 250);
   --ring: oklch(0.6 0.09 255);
+  --season-spring: oklch(0.8 0.11 350);
+  --season-summer: oklch(0.72 0.13 155);
+  --season-autumn: oklch(0.72 0.14 60);
+  --season-winter: oklch(0.7 0.1 240);
+  --warning: oklch(0.55 0.13 60);
   --radius: 0.625rem;
 }
 

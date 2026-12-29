@@ -2,29 +2,32 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Ban, Check, Trash2 } from "lucide-react";
+import { format, parseISO } from "date-fns";
+import { Ban, Check, Trash2, TriangleAlert } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { Garment, PairArt } from "@/components/wardrobe/garment";
 import { SeasonToggle, matchesSeason, type SeasonFilter } from "@/components/wardrobe/season-toggle";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import type { Pair } from "@/lib/wardrobe/pairs";
-import { CATEGORY_LABEL, type DayEntry, type Item, type Season } from "@/lib/wardrobe/schema";
+import { cn } from "@/lib/utils";
+import { chooseFrom, type Pair } from "@/lib/wardrobe/pairs";
+import { findRepeat } from "@/lib/wardrobe/repeats";
+import { CATEGORY_LABEL, SEASON_LABEL, type DayEntry, type Item, type Season } from "@/lib/wardrobe/schema";
 import { useWardrobe } from "@/lib/wardrobe/store";
 
 const EXTRAS = ["outer", "shoes", "bag"] as const;
 
 type Props = {
   date: string;
+  /** 달력 날짜로 본 계절. 처음 보여 줄 리스트를 정한다. */
   season: Season;
-  /** 아직 오지 않은 날에는 입었다고 기록할 수 없다. */
-  future: boolean;
+  today: string;
   staged: Pair[];
   onClear: () => void;
 };
 
-export function DayEditor({ date, season, future, staged, onClear }: Props) {
+export function DayEditor({ date, season, today, staged, onClear }: Props) {
   const entry = useWardrobe((s) => s.days[date]);
   const placePair = useWardrobe((s) => s.placePair);
   const [choosing, setChoosing] = useState(false);
@@ -32,10 +35,11 @@ export function DayEditor({ date, season, future, staged, onClear }: Props) {
   if (!entry || choosing) {
     return (
       <PairPicker
-        season={season}
+        date={date}
+        season={entry?.season ?? season}
         staged={staged}
-        onPick={(pair) => {
-          placePair(date, { topId: pair.top.id, bottomId: pair.bottom.id });
+        onPick={(choice) => {
+          placePair(date, choice, today);
           setChoosing(false);
         }}
         onCancel={entry ? () => setChoosing(false) : undefined}
@@ -46,8 +50,7 @@ export function DayEditor({ date, season, future, staged, onClear }: Props) {
     <EntryForm
       date={date}
       entry={entry}
-      season={season}
-      future={future}
+      future={date > today}
       onChangePair={() => setChoosing(true)}
       onClear={onClear}
     />
@@ -55,18 +58,28 @@ export function DayEditor({ date, season, future, staged, onClear }: Props) {
 }
 
 function PairPicker({
+  date,
   season,
   staged,
   onPick,
   onCancel,
 }: {
+  date: string;
   season: Season;
   staged: Pair[];
-  onPick: (pair: Pair) => void;
+  onPick: (choice: ReturnType<typeof chooseFrom>) => void;
   onCancel?: () => void;
 }) {
   const [filter, setFilter] = useState<SeasonFilter>(season);
-  const list = staged.filter((pair) => matchesSeason(pair.seasons, filter));
+  const days = useWardrobe((s) => s.days);
+  const settings = useWardrobe((s) => s.settings);
+  const list = staged
+    .filter((pair) => matchesSeason(pair.seasons, filter))
+    .map((pair) => {
+      const choice = chooseFrom(filter, pair, date, settings.seasonStarts);
+      return { pair, choice, usedOn: findRepeat({ days, settings }, date, choice) };
+    })
+    .sort((a, b) => Number(a.usedOn !== null) - Number(b.usedOn !== null));
 
   return (
     <div className="flex flex-col gap-4">
@@ -82,17 +95,21 @@ function PairPicker({
         </EmptyState>
       ) : (
         <ul className="grid grid-cols-3 gap-2">
-          {list.map((pair) => (
+          {list.map(({ pair, choice, usedOn }) => (
             <li key={pair.key}>
               <button
                 type="button"
-                onClick={() => onPick(pair)}
-                className="flex size-full flex-col items-center gap-1.5 rounded-xl border bg-card p-2 text-center text-xs leading-tight outline-none hover:border-primary/50 focus-visible:ring-3 focus-visible:ring-ring/50"
+                disabled={usedOn !== null}
+                onClick={() => onPick(choice)}
+                className="flex size-full flex-col items-center gap-1.5 rounded-xl border bg-card p-2 text-center text-xs leading-tight outline-none hover:border-primary/50 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:bg-transparent disabled:hover:border-border"
               >
-                <PairArt top={pair.top} bottom={pair.bottom} />
+                <PairArt top={pair.top} bottom={pair.bottom} className={cn(usedOn && "opacity-40")} />
                 <span className="w-full">
                   <span className="block truncate font-medium">{pair.top.name}</span>
                   <span className="block truncate text-muted-foreground">{pair.bottom.name}</span>
+                  {usedOn && (
+                    <span className="mt-1 block font-medium">{format(parseISO(usedOn), "M.d")}에 씀</span>
+                  )}
                 </span>
               </button>
             </li>
@@ -111,14 +128,12 @@ function PairPicker({
 function EntryForm({
   date,
   entry,
-  season,
   future,
   onChangePair,
   onClear,
 }: {
   date: string;
   entry: DayEntry;
-  season: Season;
   future: boolean;
   onChangePair: () => void;
   onClear: () => void;
@@ -129,6 +144,9 @@ function EntryForm({
   const top = items[entry.topId];
   const bottom = items[entry.bottomId];
   const worn = entry.status === "worn";
+  const days = useWardrobe((s) => s.days);
+  const settings = useWardrobe((s) => s.settings);
+  const repeated = worn ? null : findRepeat({ days, settings }, date, entry);
 
   return (
     <div className="flex flex-col gap-5">
@@ -137,11 +155,19 @@ function EntryForm({
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">{top.name}</p>
           <p className="truncate text-muted-foreground">{bottom.name}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{SEASON_LABEL[entry.season]} 리스트에서 골랐어요</p>
           <Button variant="outline" className="mt-3" onClick={onChangePair}>
             조합 바꾸기
           </Button>
         </div>
       </div>
+
+      {repeated && (
+        <p className="flex items-center gap-2 rounded-lg bg-warning/10 px-3 py-2.5 text-sm text-warning">
+          <TriangleAlert className="size-4 shrink-0" />
+          {format(parseISO(repeated), "M월 d일")}에도 쓰는 조합이에요.
+        </p>
+      )}
 
       {!future && (
         <Button
@@ -163,7 +189,7 @@ function EntryForm({
               (item) =>
                 item.category === category &&
                 (item.id === entry[`${category}Id`] ||
-                  (!item.archived && item.seasons.includes(season))),
+                  (!item.archived && item.seasons.includes(entry.season))),
             )
             .sort((a, b) => a.createdAt.localeCompare(b.createdAt))}
           value={entry[`${category}Id`]}

@@ -3,8 +3,9 @@
 import { useEffect, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, HardDriveDownload, Layers2, Shirt } from "lucide-react";
+import { CalendarDays, HardDriveDownload, Layers2, Settings2, Shirt } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
+import { useToday } from "@/hooks/use-today";
 import { cn } from "@/lib/utils";
 import { useWardrobe } from "@/lib/wardrobe/store";
 
@@ -13,6 +14,7 @@ const NAV = [
   { href: "/outfits", label: "조합", icon: Layers2 },
   { href: "/closet", label: "옷장", icon: Shirt },
   { href: "/backup", label: "백업", icon: HardDriveDownload },
+  { href: "/settings", label: "옵션", icon: Settings2 },
 ] as const;
 
 const PROBLEM = {
@@ -28,6 +30,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const problem = useWardrobe((s) => s.problem);
   const connect = useWardrobe((s) => s.connect);
   useEffect(() => connect(), [connect]);
+
+  const today = useToday();
+  const ready = useWardrobe((s) => s.ready);
+  const autoWornThrough = useWardrobe((s) => s.settings.autoWornThrough);
+  const catchUpWorn = useWardrobe((s) => s.catchUpWorn);
+  // 앱을 열 때, 자정이 지났을 때, 백업을 불러왔을 때 밀린 날짜를 처리한다.
+  useEffect(() => {
+    if (ready && today) catchUpWorn(today);
+  }, [ready, today, autoWornThrough, catchUpWorn]);
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-7xl flex-col md:flex-row">
