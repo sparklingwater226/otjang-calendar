@@ -2,15 +2,25 @@
 
 import { create } from "zustand";
 import {
+  catchUpWorn,
+  markWorn,
   moveDay,
   placePair,
   putDays,
   removeItem,
+  setAutoWorn,
   setExtra,
   setVerdict,
   type ItemDraft,
 } from "./operations";
-import { EMPTY_DATA, type Category, type DayEntry, type Verdict, type WardrobeData } from "./schema";
+import {
+  EMPTY_DATA,
+  type Category,
+  type DayEntry,
+  type Settings,
+  type Verdict,
+  type WardrobeData,
+} from "./schema";
 import { STORAGE_KEY, load, save } from "./storage";
 
 type Problem = "damaged" | "unreadable" | "not-saved";
@@ -25,16 +35,25 @@ type WardrobeStore = WardrobeData & {
   removeItem: (id: string) => void;
   restoreItem: (id: string) => void;
   setVerdict: (key: string, verdict: Verdict | null) => void;
-  placePair: (date: string, pair: { topId: string; bottomId: string }) => void;
+  placePair: (
+    date: string,
+    choice: Pick<DayEntry, "topId" | "bottomId" | "season">,
+    today: string,
+  ) => void;
   moveDay: (from: string, to: string, today: string) => void;
   setExtra: (date: string, category: Exclude<Category, "top" | "bottom">, id: string | null) => void;
   updateDay: (date: string, patch: Partial<Pick<DayEntry, "status" | "memo">>) => void;
   putDays: (patch: Record<string, DayEntry | null>) => void;
+  markWorn: (dates: string[]) => void;
+  updateSettings: (patch: Partial<Pick<Settings, "noRepeat" | "seasonStarts">>) => void;
+  setAutoWorn: (on: boolean, today: string) => void;
+  /** 날짜가 바뀌었을 때 지나간 계획을 자동으로 입음 처리한다. 할 일이 없으면 저장하지 않는다. */
+  catchUpWorn: (today: string) => void;
   replaceAll: (data: WardrobeData) => void;
 };
 
-export function dataOf({ items, verdicts, days }: WardrobeData): WardrobeData {
-  return { items, verdicts, days };
+export function dataOf({ items, verdicts, days, settings }: WardrobeData): WardrobeData {
+  return { items, verdicts, days, settings };
 }
 
 export const useWardrobe = create<WardrobeStore>()((set, get) => {
@@ -87,7 +106,7 @@ export const useWardrobe = create<WardrobeStore>()((set, get) => {
       if (item) commit({ ...get(), items: { ...get().items, [id]: { ...item, archived: false } } });
     },
     setVerdict: (key, verdict) => commit(setVerdict(get(), key, verdict)),
-    placePair: (date, pair) => commit(placePair(get(), date, pair)),
+    placePair: (date, choice, today) => commit(placePair(get(), date, choice, today)),
     moveDay: (from, to, today) => commit(moveDay(get(), from, to, today)),
     setExtra: (date, category, id) => commit(setExtra(get(), date, category, id)),
     updateDay: (date, patch) => {
@@ -95,6 +114,14 @@ export const useWardrobe = create<WardrobeStore>()((set, get) => {
       if (entry) commit({ ...get(), days: { ...get().days, [date]: { ...entry, ...patch } } });
     },
     putDays: (patch) => commit(putDays(get(), patch)),
+    markWorn: (dates) => commit(markWorn(get(), dates)),
+    updateSettings: (patch) => commit({ ...get(), settings: { ...get().settings, ...patch } }),
+    setAutoWorn: (on, today) => commit(setAutoWorn(get(), on, today)),
+    catchUpWorn: (today) => {
+      const data = get();
+      const next = catchUpWorn(data, today);
+      if (next !== data) commit(next);
+    },
     replaceAll: commit,
   };
 });

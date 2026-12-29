@@ -3,6 +3,13 @@
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SEASONS, SEASON_LABEL, type Season } from "@/lib/wardrobe/schema";
 
+export const SEASON_COLOR: Record<Season, string> = {
+  spring: "bg-season-spring",
+  summer: "bg-season-summer",
+  autumn: "bg-season-autumn",
+  winter: "bg-season-winter",
+};
+
 export type SeasonFilter = Season | "all";
 
 export function matchesSeason(seasons: Season[], filter: SeasonFilter) {

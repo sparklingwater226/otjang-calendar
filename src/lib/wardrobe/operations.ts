@@ -1,3 +1,4 @@
+import { dayBefore } from "./dates";
 import {
   CATEGORIES,
   type Category,
@@ -35,23 +36,31 @@ export function setVerdict(data: WardrobeData, key: string, verdict: Verdict | n
   return { ...data, verdicts };
 }
 
-/** 이미 적어 둔 아우터, 신발, 가방, 메모는 두고 상의와 하의만 바꾼다. */
+/**
+ * 날짜에 맞게 상태를 고친다. 아직 오지 않은 날의 옷은 입은 옷일 수 없고,
+ * 자동 입음 기록이 켜져 있으면 지나간 날에 놓은 옷은 입은 옷이다.
+ */
+function settle(data: WardrobeData, entry: DayEntry, date: string, today: string): DayEntry {
+  if (date > today) return { ...entry, status: "planned" };
+  if (date < today && data.settings.autoWornThrough !== null) return { ...entry, status: "worn" };
+  return entry;
+}
+
+/** 이미 적어 둔 아우터, 신발, 가방, 메모는 두고 상의와 하의, 고른 계절 리스트만 바꾼다. */
 export function placePair(
   data: WardrobeData,
   date: string,
-  pair: { topId: string; bottomId: string },
+  choice: Pick<DayEntry, "topId" | "bottomId" | "season">,
+  today: string,
 ): WardrobeData {
   const previous = data.days[date];
   const entry: DayEntry = previous
-    ? { ...previous, ...pair }
-    : { ...pair, outerId: null, shoesId: null, bagId: null, status: "planned", memo: "" };
-  return { ...data, days: { ...data.days, [date]: entry } };
+    ? { ...previous, ...choice }
+    : { ...choice, outerId: null, shoesId: null, bagId: null, status: "planned", memo: "" };
+  return putDays(data, { [date]: settle(data, entry, date, today) });
 }
 
-/**
- * 옮길 날짜에 이미 코디가 있으면 서로 바꾼다.
- * 아직 오지 않은 날로 간 기록은 입은 옷일 수 없으므로 계획으로 돌린다.
- */
+/** 옮길 날짜에 이미 코디가 있으면 서로 바꾼다. */
 export function moveDay(
   data: WardrobeData,
   from: string,
@@ -60,12 +69,10 @@ export function moveDay(
 ): WardrobeData {
   const moving = data.days[from];
   if (!moving || from === to) return data;
-  const settle = (entry: DayEntry, date: string): DayEntry =>
-    date > today ? { ...entry, status: "planned" } : entry;
   const replaced = data.days[to];
   return putDays(data, {
-    [to]: settle(moving, to),
-    [from]: replaced ? settle(replaced, from) : null,
+    [to]: settle(data, moving, to, today),
+    [from]: replaced ? settle(data, replaced, from, today) : null,
   });
 }
 
@@ -91,4 +98,38 @@ export function setExtra(
   const entry = data.days[date];
   if (!entry) return data;
   return { ...data, days: { ...data.days, [date]: { ...entry, [`${category}Id`]: id } } };
+}
+
+/** 기간 안에서 아직 입음으로 기록하지 않은 날짜. 양 끝을 포함한다. */
+export function plannedDates(days: WardrobeData["days"], from: string, to: string) {
+  return Object.keys(days).filter(
+    (date) => date >= from && date <= to && days[date].status === "planned",
+  );
+}
+
+export function markWorn(data: WardrobeData, dates: string[]): WardrobeData {
+  return putDays(
+    data,
+    Object.fromEntries(dates.map((date) => [date, { ...data.days[date], status: "worn" as const }])),
+  );
+}
+
+/** 자동 입음 기록을 켜면 지금까지 지나간 계획도 모두 입음으로 바꾼다. 꺼도 기록은 남는다. */
+export function setAutoWorn(data: WardrobeData, on: boolean, today: string): WardrobeData {
+  if (!on) return { ...data, settings: { ...data.settings, autoWornThrough: null } };
+  return recordPast(data, "", today);
+}
+
+/** 자동 입음 기록이 켜져 있으면, 마지막으로 처리한 뒤에 지나간 날짜를 입음으로 바꾼다. */
+export function catchUpWorn(data: WardrobeData, today: string): WardrobeData {
+  const through = data.settings.autoWornThrough;
+  if (through === null || through === dayBefore(today)) return data;
+  return recordPast(data, through, today);
+}
+
+function recordPast(data: WardrobeData, after: string, today: string): WardrobeData {
+  const yesterday = dayBefore(today);
+  const dates = plannedDates(data.days, after, yesterday).filter((date) => date !== after);
+  const next = markWorn(data, dates);
+  return { ...next, settings: { ...next.settings, autoWornThrough: yesterday } };
 }

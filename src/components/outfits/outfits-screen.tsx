@@ -43,7 +43,8 @@ export function OutfitsScreen() {
   const items = useWardrobe((s) => s.items);
   const verdicts = useWardrobe((s) => s.verdicts);
   const setVerdict = useWardrobe((s) => s.setVerdict);
-  const [season, setSeason] = useState<SeasonFilter>(() => seasonOf(new Date()));
+  const seasonStarts = useWardrobe((s) => s.settings.seasonStarts);
+  const [season, setSeason] = useState<SeasonFilter>(() => seasonOf(new Date(), seasonStarts));
 
   const all = useMemo(() => buildPairs({ items, verdicts }), [items, verdicts]);
   const pairs = all.filter((pair) => matchesSeason(pair.seasons, season));

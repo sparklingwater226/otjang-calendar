@@ -1,4 +1,12 @@
-import { SEASONS, type Item, type Season, type Verdict, type WardrobeData } from "./schema";
+import { nearestSeason } from "./dates";
+import {
+  SEASONS,
+  type Item,
+  type Season,
+  type SeasonStarts,
+  type Verdict,
+  type WardrobeData,
+} from "./schema";
 
 export type Pair = {
   key: string;
@@ -11,6 +19,20 @@ export type Pair = {
 
 export function pairKey(topId: string, bottomId: string) {
   return `${topId}:${bottomId}`;
+}
+
+/** 전체 목록에서 골랐다면, 조합이 들어 있는 계절 중 날짜와 가장 가까운 리스트에서 고른 것으로 본다. */
+export function chooseFrom(
+  list: Season | "all",
+  pair: Pair,
+  date: string,
+  starts: SeasonStarts,
+) {
+  return {
+    topId: pair.top.id,
+    bottomId: pair.bottom.id,
+    season: list === "all" ? nearestSeason(date, pair.seasons, starts) : list,
+  };
 }
 
 /**
